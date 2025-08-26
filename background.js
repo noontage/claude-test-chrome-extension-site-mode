@@ -41,6 +41,10 @@ const DEFAULT_CONFIG = {
       count: 0,
       domains: []
     }
+  },
+  headers: {
+    enabled: false,
+    rules: []
   }
 };
 
@@ -49,5 +53,62 @@ chrome.runtime.onInstalled.addListener(async () => {
   const result = await chrome.storage.sync.get(['securityConfig']);
   if (!result.securityConfig) {
     await chrome.storage.sync.set({ securityConfig: DEFAULT_CONFIG });
+  }
+  
+  // ヘッダールールを初期化
+  await updateHeaderRules();
+});
+
+// ヘッダールールを更新
+async function updateHeaderRules() {
+  const result = await chrome.storage.sync.get(['securityConfig']);
+  const config = result.securityConfig;
+  
+  if (!config || !config.headers || !config.headers.enabled) {
+    // すべてのルールを削除
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: await getAllRuleIds()
+    });
+    return;
+  }
+  
+  // 既存のルールをクリア
+  const existingRuleIds = await getAllRuleIds();
+  
+  // 新しいルールを作成
+  const newRules = config.headers.rules.map((rule, index) => ({
+    id: index + 1,
+    priority: 1,
+    action: {
+      type: 'modifyHeaders',
+      requestHeaders: [{
+        header: rule.headerName,
+        operation: 'set',
+        value: rule.headerValue
+      }]
+    },
+    condition: {
+      urlFilter: rule.urlPattern,
+      resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest']
+    }
+  }));
+  
+  // ルールを更新
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: existingRuleIds,
+    addRules: newRules
+  });
+}
+
+// すべてのルールIDを取得
+async function getAllRuleIds() {
+  const rules = await chrome.declarativeNetRequest.getDynamicRules();
+  return rules.map(rule => rule.id);
+}
+
+// 設定変更時にヘッダールールを更新
+chrome.storage.onChanged.addListener((changes, namespace) => {
+  if (namespace === 'sync' && changes.securityConfig) {
+    updateHeaderRules();
   }
 });

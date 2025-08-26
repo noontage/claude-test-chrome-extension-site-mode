@@ -106,6 +106,51 @@
             color: #666;
             margin-top: 5px;
         }
+        .add-rule-button {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .add-rule-button:hover {
+            background: #218838;
+        }
+        .header-rule {
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+        }
+        .header-rule-row {
+            display: flex;
+            gap: 10px;
+            align-items: end;
+            margin-bottom: 10px;
+        }
+        .header-rule-row .form-group {
+            flex: 1;
+        }
+        .remove-rule-button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            height: fit-content;
+        }
+        .remove-rule-button:hover {
+            background: #c82333;
+        }
+        #header-rules-container {
+            margin-top: 15px;
+        }
     </style>
 </head>
 <body>
@@ -210,6 +255,29 @@
                     <h3>🟢 該当なし（編集不可）</h3>
                 </div>
                 <p>上記レベルに該当しないドメインはすべて「該当なし」として扱われ、アニメーションは実行されません。</p>
+            </div>
+
+            <div id="header-section" class="level-section">
+                <div class="level-header">
+                    <div class="level-badge" style="background: #6f42c1;"></div>
+                    <h3>🔧 HTTPヘッダー追加機能</h3>
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="headers-enabled" style="width: auto; margin-right: 8px;">
+                        HTTPヘッダー追加機能を有効にする
+                    </label>
+                    <div class="help-text">特定のサイトにアクセス時、カスタムHTTPヘッダーを自動追加します。</div>
+                </div>
+
+                <div id="header-rules-container">
+                    <h4>ヘッダールール</h4>
+                    <div id="header-rules-list">
+                        <!-- ヘッダールールが動的に追加される -->
+                    </div>
+                    <button type="button" id="add-header-rule" class="add-rule-button">➕ ルールを追加</button>
+                </div>
             </div>
 
             <button class="save-button">💾 設定を保存</button>

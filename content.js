@@ -30,6 +30,44 @@ function getSecurityLevel(url) {
   return 'none';
 }
 
+// 適用されているヘッダールールを取得（複数対応）
+function getAppliedHeaderRules(url) {
+  if (!config || !config.headers) {
+    return [];
+  }
+  
+  if (!config.headers.enabled) {
+    return [];
+  }
+  
+  if (!config.headers.rules || config.headers.rules.length === 0) {
+    return [];
+  }
+  
+  const matchedRules = [];
+  
+  for (const rule of config.headers.rules) {
+    try {
+      // URLパターンをRegExpに変換（Chrome拡張機能のURLパターン形式）
+      let pattern = rule.urlPattern;
+      
+      // ドットをエスケープしてから、*を.*に置換
+      pattern = pattern.replace(/\./g, '\\.');
+      pattern = pattern.replace(/\*/g, '.*');
+      
+      const regex = new RegExp(`^${pattern}$`, 'i');
+      
+      if (regex.test(url)) {
+        matchedRules.push(rule);
+      }
+    } catch (e) {
+      console.warn(`Invalid URL pattern: ${rule.urlPattern}`);
+    }
+  }
+  
+  return matchedRules;
+}
+
 // フォグボーダーを作成
 function createFogBorder(level) {
   const levelConfig = config.levels[level];
@@ -239,7 +277,6 @@ function animateParticle(particle, startX, startY, targetX, targetY, delay) {
 
 // 実際のインジケーターを表示
 function showActualIndicator(levelConfig, skipAnimation = false) {
-  console.log("HEY - showing indicator for:", levelConfig.name, "skipAnimation:", skipAnimation);
   const indicator = document.createElement('div');
   indicator.id = 'security-level-indicator';
   indicator.className = 'security-level-indicator';
@@ -275,7 +312,6 @@ function showActualIndicator(levelConfig, skipAnimation = false) {
   });
   
   document.body.appendChild(indicator);
-  console.log("Indicator added to DOM");
 }
 
 // レベルインジケーターを削除
@@ -292,6 +328,88 @@ function removeLevelIndicator() {
   }
 }
 
+// ルールインジケーターを表示
+function showRuleIndicator(rule) {
+  const indicator = document.createElement('div');
+  indicator.className = 'header-rule-indicator';
+  indicator.textContent = `📋 ${rule.name}`;
+  
+  // 既存のルールインジケーターの数と位置を計算
+  const existingIndicators = document.querySelectorAll('.header-rule-indicator');
+  const indicatorIndex = existingIndicators.length;
+  
+  // レベルインジケーターの存在を確認
+  const levelIndicator = document.getElementById('security-level-indicator');
+  const hasLevelIndicator = levelIndicator && levelIndicator.style.display !== 'none';
+  
+  // 各インジケーターの幅を計算（テキスト長 × 8px + パディング + マージン）
+  const estimatedWidth = rule.name.length * 8 + 40; // 概算幅
+  const indicatorSpacing = 10; // インジケーター間のスペース
+  
+  // 右端からの距離を計算
+  let rightPosition = 20; // 基本の右端からの距離
+  
+  if (hasLevelIndicator) {
+    // レベルボタンがある場合
+    const levelButtonWidth = 120; // レベルボタンの概算幅
+    const padding = 15; // レベルボタンとの間隔
+    rightPosition = levelButtonWidth + padding;
+  }
+  
+  // 複数のルールインジケーターがある場合は左にずらす
+  for (let i = 0; i < indicatorIndex; i++) {
+    rightPosition += estimatedWidth + indicatorSpacing;
+  }
+  
+  // スタイルを設定
+  indicator.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: ${rightPosition}px;
+    background: rgba(111, 66, 193, 0.9);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 15px;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 9999;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.3);
+    opacity: 1;
+    transform: scale(1);
+    white-space: nowrap;
+  `;
+  
+  // クリックで削除
+  indicator.addEventListener('click', () => {
+    indicator.remove();
+  });
+  
+  document.body.appendChild(indicator);
+}
+
+// 複数のルールインジケーターを表示
+function showRuleIndicators(rules) {
+  // 既存のルールインジケーターを削除
+  removeRuleIndicator();
+  
+  // 各ルールに対してインジケーターを表示
+  rules.forEach(rule => {
+    showRuleIndicator(rule);
+  });
+}
+
+// ルールインジケーターを削除
+function removeRuleIndicator() {
+  const existingIndicators = document.querySelectorAll('.header-rule-indicator');
+  existingIndicators.forEach(indicator => {
+    indicator.remove();
+  });
+}
+
 // メイン処理
 async function checkAndAlert() {
   await loadConfig();
@@ -299,6 +417,9 @@ async function checkAndAlert() {
   // 1. 開いているURLのレベルを判定
   const currentUrl = window.location.href;
   const currentLevel = getSecurityLevel(currentUrl);
+  
+  // 1.5. 適用されているヘッダールールを取得
+  const appliedRules = getAppliedHeaderRules(currentUrl);
   
   // 2. 以前のレベルを取得
   let previousLevel = null;
@@ -311,11 +432,16 @@ async function checkAndAlert() {
   
   // 3. 同じであればボタンのみ表示（2回目以降）
   if (currentLevel === previousLevel) {
-    console.log('same level detected:', currentLevel);
     if (currentLevel !== 'none' && config && config.levels[currentLevel]) {
       removeLevelIndicator();
-      console.log('showing indicator for same level:', config.levels[currentLevel].name);
       showActualIndicator(config.levels[currentLevel], true); // アニメーションスキップ
+    }
+    
+    // ヘッダールールインジケーターを表示
+    if (appliedRules.length > 0) {
+      showRuleIndicators(appliedRules);
+    } else {
+      removeRuleIndicator();
     }
     return;
   }
@@ -323,9 +449,23 @@ async function checkAndAlert() {
   // 4. レベルが前回と異なればアニメーションを実施
   removeFogBorder();
   removeLevelIndicator();
+  removeRuleIndicator();
   
   if (currentLevel !== 'none') {
     createFogBorder(currentLevel);
+  }
+  
+  // ヘッダールールインジケーターを表示（アニメーション完了後）
+  if (appliedRules.length > 0) {
+    // アニメーション実行時は少し遅れて表示
+    if (currentLevel !== 'none') {
+      setTimeout(() => {
+        showRuleIndicators(appliedRules);
+      }, 1000); // アニメーション完了を待つ
+    } else {
+      // アニメーションなしの場合は即座に表示
+      showRuleIndicators(appliedRules);
+    }
   }
   
   // 5. 新しいレベルを保存
@@ -362,13 +502,26 @@ chrome.runtime.onMessage.addListener(async (request, sender, sendResponse) => {
     await loadConfig();
     removeFogBorder();
     removeLevelIndicator();
+    removeRuleIndicator();
     
     // 現在のレベルを取得してアニメーション実行
     const currentUrl = window.location.href;
     const currentLevel = getSecurityLevel(currentUrl);
+    const appliedRules = getAppliedHeaderRules(currentUrl);
     
     if (currentLevel && currentLevel !== 'none') {
       createFogBorder(currentLevel);
+    }
+    
+    // ヘッダールールインジケーターを表示
+    if (appliedRules.length > 0) {
+      if (currentLevel !== 'none') {
+        setTimeout(() => {
+          showRuleIndicators(appliedRules);
+        }, 1000);
+      } else {
+        showRuleIndicators(appliedRules);
+      }
     }
   }
 });

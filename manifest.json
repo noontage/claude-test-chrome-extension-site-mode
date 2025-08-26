@@ -14,7 +14,8 @@
     "service_worker": "background.js"
   },
   "options_page": "options.html",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "popup.html"
   }
